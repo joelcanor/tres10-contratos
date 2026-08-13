@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600&display=swap');
+
+@theme {
+    --color-oro-claro: #d4a94a;
+  --color-oro: #b8842a;
+  --color-oro-oscuro: #7d5a1a;
+  --color-negro: #1a1611;
+  --color-pergamino: #faf6ec;
+  --color-pergamino-suave: #f0e8d4;
+
+  --font-display: 'Cinzel', serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+body {
+  background-color: var(--color-pergamino);
+  color: var(--color-negro);
+  font-family: var(--font-body);
+}
+
+.texto-oro {
+  background: linear-gradient(180deg, var(--color-oro), var(--color-oro-oscuro));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.borde-oro {
+  border: 1px solid var(--color-oro);
+  box-shadow: 0 0 0 1px rgba(184, 132, 42, 0.1);
+  background-color: white;
+}
+
+.divisor-ornamental {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-oro);
+  margin: 1.5rem 0;
+}
+.divisor-ornamental::before,
+.divisor-ornamental::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-oro), transparent);
+}
