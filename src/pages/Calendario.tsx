@@ -9,6 +9,8 @@ interface Evento {
   lugar: string | null
   motivo: string | null
   horario: string | null
+  costo_total: number | null
+  adelanto: number | null
   estatus: string
 }
 
@@ -32,7 +34,7 @@ function Calendario() {
     const cargarEventos = async () => {
       const { data, error } = await supabase
         .from('eventos_agenda')
-        .select('id, fecha, cliente, lugar, motivo, horario, estatus')
+        .select('id, fecha, cliente, lugar, motivo, horario, costo_total, adelanto, estatus')
         .order('fecha', { ascending: true })
 
       if (error) console.error('Error al cargar eventos:', error)
@@ -86,6 +88,13 @@ function Calendario() {
                   </p>
                   <p className="text-negro text-sm mt-0.5">{evento.motivo || evento.cliente}</p>
                   {evento.lugar && <p className="text-negro/40 text-xs mt-0.5">{evento.lugar}</p>}
+                   <p className="text-negro text-sm mt-0.5">{evento.motivo || evento.cliente}</p>
+                  {evento.lugar && <p className="text-negro/40 text-xs mt-0.5">{evento.lugar}</p>}
+                  {evento.costo_total != null && (
+                    <p className="text-oro-oscuro text-xs mt-1 font-display">
+                      Total: ${evento.costo_total.toLocaleString('es-MX')} · Adelanto: ${(evento.adelanto || 0).toLocaleString('es-MX')} · Restante: ${(evento.costo_total - (evento.adelanto || 0)).toLocaleString('es-MX')}
+                    </p>
+                  )}
                 </div>
                 <span
                   className={`text-xs font-display uppercase tracking-wide px-3 py-1 rounded-sm ${

@@ -131,14 +131,30 @@ function GenerarContrato() {
     try {
       if (!(await validarConFirma())) return
       const doc = construirPdf()
-      doc.save(`contrato-${form.fecha}.pdf`)
+      const nombreArchivo = `contrato-${form.fecha}.pdf`
+      const blob = doc.output('blob')
+      const archivo = new File([blob], nombreArchivo, { type: 'application/pdf' })
+
       await guardarEventoEnAgenda('confirmado')
-      const numero = form.telefonoCliente.replace(/\D/g, '')
-      window.open(
-        `https://wa.me/52${numero}?text=${encodeURIComponent('¡Hola! Te comparto tu contrato con Los de la 3-10, adjunto el PDF que se acaba de descargar 🎶')}`,
-        '_blank'
-      )
-      setMensaje('PDF descargado y WhatsApp abierto — adjunta el archivo desde el chat que se abrió.')
+
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        // Celular: abre el selector nativo con el PDF ya adjunto
+        await navigator.share({
+          files: [archivo],
+          title: 'Contrato Los de la 3-10',
+          text: `Contrato para el evento del ${form.fecha}`,
+        })
+        setMensaje('Listo, elige WhatsApp en el menú que se abrió — el PDF ya va adjunto.')
+      } else {
+        // Escritorio: no se puede adjuntar directo, se descarga y abrimos el chat
+        doc.save(nombreArchivo)
+        const numero = form.telefonoCliente.replace(/\D/g, '')
+        window.open(
+          `https://wa.me/52${numero}?text=${encodeURIComponent('¡Hola! Te comparto tu contrato con Los de la 3-10, adjunto el PDF que se acaba de descargar 🎶')}`,
+          '_blank'
+        )
+        setMensaje('PDF descargado y WhatsApp abierto — adjunta el archivo desde el chat que se abrió.')
+      }
       setCompletado(true)
     } finally {
       setProcesandoWhatsapp(false)
