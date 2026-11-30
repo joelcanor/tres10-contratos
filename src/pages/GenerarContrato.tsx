@@ -123,8 +123,8 @@ function GenerarContrato() {
 
   const handleEnviarWhatsapp = async () => {
     setMensaje(null)
-    if (!form.telefonoCliente) {
-      setMensaje('Falta el teléfono del cliente para enviar por WhatsApp.')
+   if (form.telefonoCliente.length !== 10) {
+      setMensaje('El teléfono debe tener exactamente 10 dígitos.')
       return
     }
     setProcesandoWhatsapp(true)
@@ -193,8 +193,8 @@ function GenerarContrato() {
       setMensaje('Falta llenar campos obligatorios (cliente, fecha, horario, costo total).')
       return
     }
-    if (!form.telefonoCliente) {
-      setMensaje('Falta el teléfono del cliente para mandarle el link.')
+      if (form.telefonoCliente.length !== 10) {
+      setMensaje('El teléfono debe tener exactamente 10 dígitos.')
       return
     }
     setProcesandoLink(true)
@@ -298,7 +298,7 @@ function GenerarContrato() {
             <Campo label="Adelanto" type="number" value={form.adelanto} onChange={(v) => actualizar('adelanto', v)} />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Campo label="Teléfono del cliente" placeholder="4271234567" value={form.telefonoCliente} onChange={(v) => actualizar('telefonoCliente', v)} />
+            <Campo label="Teléfono del cliente (10 dígitos)" placeholder="4271234567" inputMode="numeric" maxLength={10} value={form.telefonoCliente} onChange={(v) => actualizar('telefonoCliente', v.replace(/\D/g, '').slice(0, 10))} />
             <Campo label="Correo del cliente" type="email" value={form.correoCliente} onChange={(v) => actualizar('correoCliente', v)} />
           </div>
 
@@ -368,7 +368,7 @@ function GenerarContrato() {
   )
 }
 
-function Campo({ label, value, onChange, type = 'text', placeholder = '' }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) {
+function Campo({ label, value, onChange, type = 'text', placeholder = '', inputMode, maxLength }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string; inputMode?: 'numeric' | 'text' | 'email'; maxLength?: number }) {
   return (
     <div>
       <label className="block font-display text-sm text-negro/70 mb-1">{label}</label>
@@ -376,6 +376,8 @@ function Campo({ label, value, onChange, type = 'text', placeholder = '' }: { la
         type={type}
         value={value}
         placeholder={placeholder}
+        inputMode={inputMode}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         className="w-full borde-oro rounded-sm px-3 py-2 text-negro focus:outline-none focus:ring-1 focus:ring-oro"
       />
