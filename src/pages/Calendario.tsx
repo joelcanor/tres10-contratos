@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import type { ReactNode } from 'react'
+import { generarContratoPDF } from '../lib/generarPdf'
 
 const CODIGO_ELIMINACION = '3102021'
 
@@ -41,6 +42,8 @@ function solicitarCodigo(accion: string) {
 
 function Calendario() {
   const [eventos, setEventos] = useState<Evento[]>([])
+  const [firmadosPorEvento, setFirmadosPorEvento] = useState<Record<string, string>>({})
+  const [descargandoId, setDescargandoId] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [formEdicion, setFormEdicion] = useState<Partial<Evento>>({})
@@ -53,12 +56,55 @@ function Calendario() {
 
     if (error) console.error('Error al cargar eventos:', error)
     else setEventos(data || [])
+
+    // Solo traemos los ids de los contratos firmados (ligero); el PDF se arma al dar clic
+    const { data: firmados } = await supabase
+      .from('contratos_pendientes')
+      .select('id, evento_id')
+      .eq('estatus', 'firmado')
+
+    const mapa: Record<string, string> = {}
+    for (const c of firmados || []) {
+      if (c.evento_id) mapa[c.evento_id] = c.id
+    }
+    setFirmadosPorEvento(mapa)
     setCargando(false)
   }
 
   useEffect(() => {
     cargarEventos()
   }, [])
+
+  const descargarContratoFirmado = async (contratoId: string) => {
+    setDescargandoId(contratoId)
+    try {
+      const { data, error } = await supabase
+        .from('contratos_pendientes')
+        .select('*')
+        .eq('id', contratoId)
+        .single()
+
+      if (error || !data || !data.firma_data_url) {
+        console.error(error)
+        window.alert('No se pudo cargar el contrato firmado.')
+        return
+      }
+
+      const doc = generarContratoPDF({
+        clienteNombre: data.cliente_nombre,
+        lugarEvento: data.lugar_evento || '',
+        fecha: data.fecha,
+        horario: data.horario || '',
+        motivoEvento: data.motivo_evento || '',
+        costoTotal: data.costo_total,
+        adelanto: data.adelanto || 0,
+        firmaDataUrl: data.firma_data_url,
+      })
+      doc.save(`contrato-${String(data.cliente_nombre).replace(/\s+/g, '-')}-${data.fecha}.pdf`)
+    } finally {
+      setDescargandoId(null)
+    }
+  }
 
   const iniciarEdicion = (evento: Evento) => {
     setEditandoId(evento.id)
@@ -100,16 +146,20 @@ function Calendario() {
   const cancelarEvento = async (id: string) => {
     if (!solicitarCodigo('cancelación')) return
     const { error } = await supabase.from('eventos_agenda').update({ estatus: 'cancelado' }).eq('id', id)
-    if (error) window.alert('No se pudo cancelar el evento.')
-    else cargarEventos()
+    if (error) {
+      console.error(error)
+      window.alert('No se pudo cancelar el evento.')
+    } else cargarEventos()
   }
 
   const eliminarEvento = async (id: string) => {
     if (!window.confirm('¿Seguro que quieres eliminar este evento por completo? No se puede deshacer.')) return
     if (!solicitarCodigo('eliminación')) return
     const { error } = await supabase.from('eventos_agenda').delete().eq('id', id)
-    if (error) window.alert('No se pudo eliminar el evento.')
-    else cargarEventos()
+    if (error) {
+      console.error(error)
+      window.alert('No se pudo eliminar el evento.')
+    } else cargarEventos()
   }
 
   return (
@@ -174,7 +224,17 @@ function Calendario() {
                     <span className={`text-xs font-display uppercase tracking-wide px-3 py-1 rounded-sm ${estatusEstilo[evento.estatus] || estatusEstilo.apartado}`}>
                       {evento.estatus}
                     </span>
-                                        <div className="flex gap-1">
+                    <div className="flex gap-1">
+                      {firmadosPorEvento[evento.id] && (
+                        <button
+                          onClick={() => descargarContratoFirmado(firmadosPorEvento[evento.id])}
+                          disabled={descargandoId === firmadosPorEvento[evento.id]}
+                          title="Descargar contrato firmado"
+                          className="p-2 rounded-sm text-emerald-700 hover:bg-emerald-50 transition-colors disabled:opacity-40"
+                        >
+                          <IconoDescargar />
+                        </button>
+                      )}
                       <button onClick={() => iniciarEdicion(evento)} title="Editar" className="p-2 rounded-sm text-sky-700 hover:bg-sky-50 transition-colors">
                         <IconoEditar />
                       </button>
@@ -203,6 +263,16 @@ function Icono({ children }: { children: ReactNode }) {
     <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       {children}
     </svg>
+  )
+}
+
+function IconoDescargar() {
+  return (
+    <Icono>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </Icono>
   )
 }
 
