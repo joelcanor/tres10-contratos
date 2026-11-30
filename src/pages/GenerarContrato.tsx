@@ -9,12 +9,23 @@ const FORM_VACIO = {
   clienteNombre: '',
   lugarEvento: '',
   fecha: '',
-  horario: '',
+  horaInicio: '',
+  horaFin: '',
   motivoEvento: '',
   costoTotal: '',
   adelanto: '',
+  pais: 'MX',
   telefonoCliente: '',
   correoCliente: '',
+}
+
+const CODIGOS_PAIS: Record<string, string> = { MX: '52', US: '1' }
+
+function formatearHora(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number)
+  const sufijo = h >= 12 ? 'PM' : 'AM'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`
 }
 
 function GenerarContrato() {
@@ -31,6 +42,8 @@ function GenerarContrato() {
   const [procesandoLink, setProcesandoLink] = useState(false)
 
   const restante = (Number(form.costoTotal) || 0) - (Number(form.adelanto) || 0)
+  const horario =
+    form.horaInicio && form.horaFin ? `${formatearHora(form.horaInicio)} - ${formatearHora(form.horaFin)}` : ''
 
   const actualizar = (campo: string, valor: string) => setForm((f) => ({ ...f, [campo]: valor }))
 
@@ -49,8 +62,8 @@ function GenerarContrato() {
   }
 
   const validarConFirma = async () => {
-    if (!form.clienteNombre || !form.fecha || !form.horario || !form.costoTotal) {
-      setMensaje('Falta llenar campos obligatorios (cliente, fecha, horario, costo total).')
+    if (!form.clienteNombre || !form.fecha || !horario || !form.costoTotal) {
+      setMensaje('Falta llenar campos obligatorios (cliente, fecha, horas de inicio y fin, costo total).')
       return false
     }
     if (firmaRef.current?.estaVacio()) {
@@ -73,7 +86,7 @@ function GenerarContrato() {
       clienteNombre: form.clienteNombre,
       lugarEvento: form.lugarEvento,
       fecha: form.fecha,
-      horario: form.horario,
+      horario,
       motivoEvento: form.motivoEvento,
       costoTotal: Number(form.costoTotal),
       adelanto: Number(form.adelanto) || 0,
@@ -90,7 +103,7 @@ function GenerarContrato() {
         cliente: form.clienteNombre,
         lugar: form.lugarEvento,
         motivo: form.motivoEvento,
-        horario: form.horario,
+        horario,
         costo_total: Number(form.costoTotal),
         adelanto: Number(form.adelanto) || 0,
         estatus,
@@ -123,7 +136,7 @@ function GenerarContrato() {
 
   const handleEnviarWhatsapp = async () => {
     setMensaje(null)
-   if (form.telefonoCliente.length !== 10) {
+    if (form.telefonoCliente.length !== 10) {
       setMensaje('El teléfono debe tener exactamente 10 dígitos.')
       return
     }
@@ -150,7 +163,7 @@ function GenerarContrato() {
         doc.save(nombreArchivo)
         const numero = form.telefonoCliente.replace(/\D/g, '')
         window.open(
-          `https://wa.me/52${numero}?text=${encodeURIComponent('¡Hola! Te comparto tu contrato con Los de la 3-10, adjunto el PDF que se acaba de descargar 🎶')}`,
+          `https://wa.me/${CODIGOS_PAIS[form.pais]}${numero}?text=${encodeURIComponent('¡Hola! Te comparto tu contrato con Los de la 3-10, adjunto el PDF que se acaba de descargar 🎶')}`,
           '_blank'
         )
         setMensaje('PDF descargado y WhatsApp abierto — adjunta el archivo desde el chat que se abrió.')
@@ -189,11 +202,11 @@ function GenerarContrato() {
 
   const handleCompartirLink = async () => {
     setMensaje(null)
-    if (!form.clienteNombre || !form.fecha || !form.horario || !form.costoTotal) {
-      setMensaje('Falta llenar campos obligatorios (cliente, fecha, horario, costo total).')
+    if (!form.clienteNombre || !form.fecha || !horario || !form.costoTotal) {
+      setMensaje('Falta llenar campos obligatorios (cliente, fecha, horas de inicio y fin, costo total).')
       return
     }
-      if (form.telefonoCliente.length !== 10) {
+    if (form.telefonoCliente.length !== 10) {
       setMensaje('El teléfono debe tener exactamente 10 dígitos.')
       return
     }
@@ -220,7 +233,7 @@ function GenerarContrato() {
           cliente_nombre: form.clienteNombre,
           lugar_evento: form.lugarEvento,
           fecha: form.fecha,
-          horario: form.horario,
+          horario,
           motivo_evento: form.motivoEvento,
           costo_total: Number(form.costoTotal),
           adelanto: Number(form.adelanto) || 0,
@@ -239,7 +252,7 @@ function GenerarContrato() {
       const link = `${window.location.origin}/firmar/${pendiente.id}`
       const numero = form.telefonoCliente.replace(/\D/g, '')
       window.open(
-        `https://wa.me/52${numero}?text=${encodeURIComponent(`¡Hola ${form.clienteNombre}! Aquí está tu contrato con Los de la 3-10, fírmalo directo desde tu celular: ${link}`)}`,
+        `https://wa.me/${CODIGOS_PAIS[form.pais]}${numero}?text=${encodeURIComponent(`¡Hola ${form.clienteNombre}! Aquí está tu contrato con Los de la 3-10, fírmalo directo desde tu celular: ${link}`)}`,
         '_blank'
       )
       setMensaje('Fecha reservada y link enviado. El cliente ya puede firmar desde su celular.')
@@ -288,17 +301,29 @@ function GenerarContrato() {
         <div className="space-y-4">
           <Campo label="Nombre del cliente *" value={form.clienteNombre} onChange={(v) => actualizar('clienteNombre', v)} />
           <Campo label="Lugar del evento" value={form.lugarEvento} onChange={(v) => actualizar('lugarEvento', v)} />
+          <Campo label="Fecha *" type="date" value={form.fecha} onChange={(v) => actualizar('fecha', v)} />
           <div className="grid grid-cols-2 gap-4">
-            <Campo label="Fecha *" type="date" value={form.fecha} onChange={(v) => actualizar('fecha', v)} />
-            <Campo label="Horario *" placeholder="8:00 PM - 11:00 PM" value={form.horario} onChange={(v) => actualizar('horario', v)} />
+            <Campo label="Hora de inicio *" type="time" value={form.horaInicio} onChange={(v) => actualizar('horaInicio', v)} />
+            <Campo label="Hora de fin *" type="time" value={form.horaFin} onChange={(v) => actualizar('horaFin', v)} />
           </div>
           <Campo label="Motivo del evento" placeholder="Boda, cumpleaños, baile..." value={form.motivoEvento} onChange={(v) => actualizar('motivoEvento', v)} />
           <div className="grid grid-cols-2 gap-4">
             <Campo label="Costo total *" type="number" value={form.costoTotal} onChange={(v) => actualizar('costoTotal', v)} />
             <Campo label="Adelanto" type="number" value={form.adelanto} onChange={(v) => actualizar('adelanto', v)} />
           </div>
+          <div>
+            <label className="block font-display text-sm text-negro/70 mb-1">País del teléfono</label>
+            <select
+              value={form.pais}
+              onChange={(e) => actualizar('pais', e.target.value)}
+              className="w-full borde-oro rounded-sm px-3 py-2 text-negro bg-white focus:outline-none focus:ring-1 focus:ring-oro"
+            >
+              <option value="MX">México (+52)</option>
+              <option value="US">Estados Unidos (+1)</option>
+            </select>
+          </div>
           <div className="grid grid-cols-2 gap-4">
-            <Campo label="Teléfono del cliente (10 dígitos)" placeholder="4271234567" inputMode="numeric" maxLength={10} value={form.telefonoCliente} onChange={(v) => actualizar('telefonoCliente', v.replace(/\D/g, '').slice(0, 10))} />
+            <Campo label="Teléfono (10 dígitos)" placeholder="4271234567" inputMode="numeric" maxLength={10} value={form.telefonoCliente} onChange={(v) => actualizar('telefonoCliente', v.replace(/\D/g, '').slice(0, 10))} />
             <Campo label="Correo del cliente" type="email" value={form.correoCliente} onChange={(v) => actualizar('correoCliente', v)} />
           </div>
 
